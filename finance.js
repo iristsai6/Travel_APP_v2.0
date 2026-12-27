@@ -21,9 +21,17 @@ export function renderFinancePage(container, { session, cleanups }) {
         const total = expenses.reduce((sum, e) => sum + e.amount, 0);
         $("#summary").innerHTML = `<p class="text-sm text-slate-400">總支出</p><p class="text-2xl font-black">${money(total)}</p>` +
             (group?.budget ? `<p class="text-xs ${total > group.budget ? "text-rose-500" : "text-slate-400"}">預算 ${money(group.budget)}，剩 ${money(group.budget - total)}</p>` : "");
-        $("#debts").innerHTML = calculateSplitwiseDebts(expenses).map((t) =>
-            `<p><strong>${escapeHtml(t.from)}</strong> 付給 <strong>${escapeHtml(t.to)}</strong> <span class="text-orange-500 font-bold">${money(t.amount)}</span></p>`
-        ).join("") || `<p class="text-slate-400">目前不用轉帳。</p>`;
+        // 一個付款人一張卡片，下面灰色小字列出收款人和金額
+        const debts = calculateSplitwiseDebts(expenses);
+        $("#debts").innerHTML = [...new Set(debts.map((t) => t.from))].map((from) => `
+            <div class="rounded-2xl p-4 bg-slate-100 dark:bg-zinc-800">
+                <p class="font-bold">${escapeHtml(from)}</p>
+                ${debts.filter((t) => t.from === from).map((t) => `
+                    <div class="flex justify-between items-baseline gap-3 mt-1">
+                        <span class="text-xs text-slate-400">付給 ${escapeHtml(t.to)}</span>
+                        <span class="text-orange-500 font-bold">${money(t.amount)}</span>
+                    </div>`).join("")}
+            </div>`).join("") || `<p class="text-slate-400">目前不用轉帳。</p>`;
         $("#list").innerHTML = expenses.map((e) => `
             <div class="glass-panel p-4 rounded-xl flex justify-between gap-3">
                 <div class="min-w-0">
