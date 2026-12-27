@@ -19,7 +19,8 @@ export function renderItineraryPage(container, { session, cleanups }) {
             <button id="add-btn" class="${btn}">新增行程</button>
             <div id="list" class="space-y-4"></div>
         </div>`;
-    container.querySelector("#add-btn").addEventListener("click", () => openAddModal(session.code));
+    container.querySelector("#add-btn").addEventListener("click", () => openAddModal(session.code, (date) => closed.delete(date)));
+    let closed; // 收合中的日期；第一次載入時只展開第一天
     const list = container.querySelector("#list");
     const box = container.querySelector("#map-box");
     const frame = container.querySelector("#map-frame");
@@ -33,13 +34,14 @@ export function renderItineraryPage(container, { session, cleanups }) {
     cleanups.push(watchList(session.code, "itinerary", (items) => {
         items.sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
         const days = [...new Set(items.map((i) => i.date))];
+        if (!closed && days.length) closed = new Set(days.slice(1));
         list.innerHTML = days.map((day) => {
             const today = items.filter((i) => i.date === day);
             const conflicts = checkItineraryConflicts(today);
-            return `<div class="flex justify-between items-center pt-2">
-                <h3 class="font-bold">${escapeHtml(day)}</h3>
-                ${today.length > 1 ? `<a class="text-sm font-bold text-orange-500" target="_blank" rel="noopener" href="${routeLink(today)}">當日路線 →</a>` : ""}
-            </div>` + today.map((i) => `
+            return `<details data-day="${escapeHtml(day)}" ${closed.has(day) ? "" : "open"}>
+                <summary class="glass-panel cursor-pointer select-none rounded-2xl px-4 py-3 font-bold">${escapeHtml(day)}<span class="ml-2 text-xs font-normal text-slate-400">${today.length} 個行程${Object.keys(conflicts).length ? " ⚠️" : ""}</span></summary>
+                <div class="space-y-4 pt-3">
+                ${today.length > 1 ? `<a class="block text-right text-sm font-bold text-orange-500" target="_blank" rel="noopener" href="${routeLink(today)}">當日路線 →</a>` : ""}` + today.map((i) => `
                 <div data-q="${place(i)}" class="glass-panel cursor-pointer p-4 rounded-2xl flex gap-3 border-l-4 ${conflicts[i.id] ? "border-l-rose-500" : "border-l-orange-500"}">
                     <div class="text-sm font-mono text-slate-400">${escapeHtml(i.startTime)}<br>${escapeHtml(i.endTime)}</div>
                     <div class="flex-1 min-w-0">
@@ -48,11 +50,17 @@ export function renderItineraryPage(container, { session, cleanups }) {
                         ${conflicts[i.id] ? `<p class="text-xs text-rose-500">⚠️ 時間和其他行程重疊</p>` : ""}
                     </div>
                     <button data-id="${escapeHtml(i.id)}" class="text-xs text-rose-500">刪除</button>
-                </div>`).join("");
+                </div>`).join("") + `</div></details>`;
         }).join("") || `<p class="text-sm text-slate-400">還沒有行程。</p>`;
         const all = items.map(place);
         show(all.includes(selected) ? selected : all[0] || "");
     }, () => showLoadError(container)));
+
+    list.addEventListener("toggle", (e) => {
+        const { day } = e.target.dataset;
+        if (e.target.open) closed.delete(day);
+        else closed.add(day);
+    }, true);
 
     list.addEventListener("click", (e) => {
         const id = e.target.dataset.id;
@@ -65,7 +73,7 @@ export function renderItineraryPage(container, { session, cleanups }) {
     });
 }
 
-function openAddModal(code) {
+function openAddModal(code, onAdd) {
     openModal(`
         <h3 class="text-xl font-bold mb-4">新增行程</h3>
         <div class="space-y-3">
@@ -87,6 +95,7 @@ function openAddModal(code) {
         const entry = { title: v("m-title"), location: v("m-location"), date: v("m-date"), startTime: v("m-start"), endTime: v("m-end") };
         if (!entry.title || !entry.date || !entry.startTime || !entry.endTime) return showToast("請填名稱、日期和時間", "warning");
         if (entry.endTime <= entry.startTime) return showToast("結束時間要晚於開始時間", "warning");
+        onAdd(entry.date);
         save(addEntry(code, "itinerary", entry));
         closeModal();
     });
