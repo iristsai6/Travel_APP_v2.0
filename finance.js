@@ -24,7 +24,7 @@ export function renderFinancePage(container, { session, cleanups }) {
         // 一個付款人一張卡片，下面灰色小字列出收款人和金額
         const debts = calculateSplitwiseDebts(expenses);
         $("#debts").innerHTML = [...new Set(debts.map((t) => t.from))].map((from) => `
-            <div class="rounded-2xl p-4 bg-slate-100 dark:bg-zinc-800">
+            <div class="max-w-xs rounded-2xl p-4 bg-slate-100 dark:bg-zinc-800">
                 <p class="font-bold">${escapeHtml(from)}</p>
                 ${debts.filter((t) => t.from === from).map((t) => `
                     <div class="flex justify-between items-baseline gap-3 mt-1">
