@@ -125,7 +125,8 @@ export function renderItineraryPage(container, { session, cleanups }) {
         container.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("!text-white", b.dataset.view === view));
         $("#edit-btn").classList.toggle("text-orange-500", editing);
 
-        team.innerHTML = groupNames().map((g) => `<button type="button" data-filter="${escapeHtml(g)}" aria-pressed="${g === filter}" aria-label="只看 ${escapeHtml(g)} 組行程" class="w-11 h-11 rounded-full text-base font-bold ${g === filter ? "bg-orange-500 text-white" : "bg-slate-200 dark:bg-zinc-800 text-orange-500"}">${escapeHtml(g)}</button>`).join("");
+        team.innerHTML = groupNames().map((g) => `<button type="button" data-filter="${escapeHtml(g)}" aria-pressed="${g === filter}" aria-label="只看 ${escapeHtml(g)} 組行程" class="w-11 h-11 rounded-full text-base font-bold ${g === filter ? "bg-orange-500 text-white" : "bg-slate-200 dark:bg-zinc-800 text-orange-500"}">${escapeHtml(g)}</button>`).join("")
+            + (groupNames().length < GROUP_LETTERS.length ? `<button type="button" data-add-group aria-label="新增組別" title="新增組別" class="w-11 h-11 rounded-full text-xl font-bold border-2 border-dashed border-orange-500 text-orange-500">＋</button>` : "");
 
         if (view === "list") {
             list.innerHTML = used.map((day) => {
@@ -211,6 +212,12 @@ export function renderItineraryPage(container, { session, cleanups }) {
     }));
 
     team.addEventListener("click", (e) => {
+        if (e.target.closest("[data-add-group]")) {
+            if (!group) return;
+            group.groups = [...groupNames(), GROUP_LETTERS[groupNames().length]];
+            save(updateGroup(code, { groups: group.groups }));
+            return draw();
+        }
         const button = e.target.closest("[data-filter]");
         if (!button) return;
         filter = filter === button.dataset.filter ? "" : button.dataset.filter; // 再點一次看全部
