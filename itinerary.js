@@ -215,7 +215,7 @@ export function renderItineraryPage(container, { session, cleanups }) {
     team.addEventListener("click", (e) => {
         if (e.target.closest("[data-add-group]")) {
             if (!group) return;
-            group.groups = [...groupNames(), [...GROUP_LETTERS].find((g) => !groupNames().includes(g))];
+            group.groups = [...groupNames(), [...GROUP_LETTERS].find((g) => !groupNames().includes(g))].sort();
             save(updateGroup(code, { groups: group.groups }));
             return draw();
         }

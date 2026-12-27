@@ -60,7 +60,7 @@ export function renderAboutPage(container, { session, cleanups, refresh }) {
         const id = button.dataset.remove;
         if ("manage" in button.dataset) managing = !managing;
         else if ("addGroup" in button.dataset) {
-            group.groups = [...groupNames(), GROUP_LETTERS.find((g) => !groupNames().includes(g))];
+            group.groups = [...groupNames(), GROUP_LETTERS.find((g) => !groupNames().includes(g))].sort();
             save(updateGroup(session.code, { groups: group.groups }));
         } else if (id) {
             if (!confirm(`刪除「${labelOf(id)}」？這組的行程會改成「全部一起」，組員變成未分組。`)) return;
