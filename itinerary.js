@@ -71,6 +71,7 @@ export function renderItineraryPage(container, { session, cleanups }) {
     const today = (day) => visible().filter((i) => i.date === day);
     const byId = (id) => items.find((i) => i.id === id);
     const groupNames = () => group?.groups || ["A", "B", "C"];
+    const labelOf = (g) => group?.groupNames?.[g] || `${g} 組`;
 
     function update(item, patch) {
         Object.assign(item, patch); // 先改畫面，雲端同步隨後到
@@ -101,7 +102,7 @@ export function renderItineraryPage(container, { session, cleanups }) {
                 <p class="text-xs text-slate-400">📍 ${escapeHtml(placeName(item))}</p>
                 ${conflict ? `<p class="text-xs text-rose-500">⚠️ 時間和其他行程重疊</p>` : ""}
                 <select data-group="${id}" aria-label="分組" class="mt-1 px-2 py-0.5 rounded-full bg-slate-200 dark:bg-zinc-800 text-base">
-                    ${["", ...groupNames()].map((g) => `<option value="${g}" ${(item.group || "") === g ? "selected" : ""}>${g ? `${g} 組` : "全部一起"}</option>`).join("")}
+                    ${["", ...groupNames()].map((g) => `<option value="${g}" ${(item.group || "") === g ? "selected" : ""}>${g ? escapeHtml(labelOf(g)) : "全部一起"}</option>`).join("")}
                 </select>
             </div>
             <button type="button" data-pin="${id}" aria-label="在上方 Google 地圖顯示" class="p-2 text-orange-500">${PIN}</button>
@@ -125,8 +126,8 @@ export function renderItineraryPage(container, { session, cleanups }) {
         container.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("!text-white", b.dataset.view === view));
         $("#edit-btn").classList.toggle("text-orange-500", editing);
 
-        team.innerHTML = groupNames().map((g) => `<button type="button" data-filter="${escapeHtml(g)}" aria-pressed="${g === filter}" aria-label="只看 ${escapeHtml(g)} 組行程" class="w-11 h-11 rounded-full text-base font-bold ${g === filter ? "bg-orange-500 text-white" : "bg-slate-200 dark:bg-zinc-800 text-orange-500"}">${escapeHtml(g)}</button>`).join("")
-            + (groupNames().length < GROUP_LETTERS.length ? `<button type="button" data-add-group aria-label="新增組別" title="新增組別" class="w-11 h-11 rounded-full text-xl font-bold border-2 border-dashed border-orange-500 text-orange-500">＋</button>` : "");
+        team.innerHTML = groupNames().map((g) => `<button type="button" data-filter="${escapeHtml(g)}" aria-pressed="${g === filter}" aria-label="只看${escapeHtml(labelOf(g))}行程" class="w-11 h-11 rounded-full text-base font-bold ${g === filter ? "bg-orange-500 text-white" : "bg-slate-200 dark:bg-zinc-800 text-orange-500"}">${escapeHtml([...(group?.groupNames?.[g] || g)][0])}</button>`).join("")
+            + (groupNames().length < GROUP_LETTERS.length ? `<button type="button" data-add-group aria-label="新增組別" title="新增組別" class="w-7 h-7 self-center rounded-full text-sm leading-none font-bold border-2 border-dashed border-orange-500 text-orange-500">＋</button>` : "");
 
         if (view === "list") {
             list.innerHTML = used.map((day) => {
@@ -214,7 +215,7 @@ export function renderItineraryPage(container, { session, cleanups }) {
     team.addEventListener("click", (e) => {
         if (e.target.closest("[data-add-group]")) {
             if (!group) return;
-            group.groups = [...groupNames(), GROUP_LETTERS[groupNames().length]];
+            group.groups = [...groupNames(), [...GROUP_LETTERS].find((g) => !groupNames().includes(g))].sort();
             save(updateGroup(code, { groups: group.groups }));
             return draw();
         }
