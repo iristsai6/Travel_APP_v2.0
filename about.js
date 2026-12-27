@@ -33,7 +33,7 @@ export function renderAboutPage(container, { session, cleanups, refresh }) {
         }
     });
     const box = container.querySelector("#my-group");
-    const groupNames = () => group?.groups || ["A", "B"];
+    const groupNames = () => group?.groups || ["A", "B", "C"];
     const chip = "px-4 py-2 rounded-full bg-slate-200 dark:bg-zinc-800 text-sm font-bold";
     function drawGroups() {
         if (!group) return;

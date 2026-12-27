@@ -1,6 +1,6 @@
 /** itinerary.js：行程頁。編號地圖、分組、清單（含交通方式）、課表、勾選批次修改與刪除 */
 import { watchList, watchGroup, addEntry, updateEntry, removeEntry, updateGroup } from "./store.js";
-import { openModal, closeModal, showToast, escapeHtml, memberNames, field, btn, save, showLoadError } from "./utils.js";
+import { openModal, closeModal, showToast, escapeHtml, field, btn, save, showLoadError } from "./utils.js";
 import { checkItineraryConflicts } from "./algorithm.js";
 import { coordOf, locate, placeName, distance, estimate, defaultMode, MODES } from "./places.js";
 import { createMapView } from "./mapview.js";
@@ -45,7 +45,7 @@ export function renderItineraryPage(container, { session, cleanups }) {
     container.innerHTML = `
         <div class="space-y-3">
             <div id="map-box" class="hidden sticky top-16 z-30 py-2 bg-slate-50 dark:bg-zinc-950"></div>
-            <div id="team" class="space-y-2 text-xs"></div>
+            <div id="team" class="flex flex-wrap justify-center gap-4"></div>
             <div class="flex items-center gap-2">
                 <button type="button" id="edit-btn" aria-label="編輯行程" title="編輯行程" class="${chip}">${PEN}</button>
                 <button type="button" id="add-btn" class="${chip}">＋ 新增行程</button>
@@ -63,12 +63,14 @@ export function renderItineraryPage(container, { session, cleanups }) {
     const timetable = createTimetable(week);
     const picked = new Set();
     const closed = new Set();
-    let items = [], group = null, loaded = false, view = "list", editing = false, current = "", alive = true, sure = false;
+    let items = [], group = null, loaded = false, view = "list", editing = false, current = "", filter = "", alive = true, sure = false;
     cleanups.push(() => { alive = false; });
 
-    const today = (day) => items.filter((i) => i.date === day);
+    // 點了上面的組別圈圈時，只看那一組（加上全部一起的行程）
+    const visible = () => items.filter((i) => !filter || !i.group || i.group === filter);
+    const today = (day) => visible().filter((i) => i.date === day);
     const byId = (id) => items.find((i) => i.id === id);
-    const groupNames = () => group?.groups || ["A", "B"];
+    const groupNames = () => group?.groups || ["A", "B", "C"];
 
     function update(item, patch) {
         Object.assign(item, patch); // 先改畫面，雲端同步隨後到
@@ -111,7 +113,7 @@ export function renderItineraryPage(container, { session, cleanups }) {
         // 正在打字時先不重畫，離開輸入框後再畫
         if (document.activeElement?.matches("[data-line]") && list.contains(document.activeElement)) return;
         const days = tripDays(group, items);
-        const used = [...new Set(items.map((i) => i.date))];
+        const used = [...new Set(visible().map((i) => i.date))];
         if (!used.includes(current)) {
             current = used[0] || "";
             used.slice(1).forEach((d) => closed.add(d));
@@ -123,17 +125,7 @@ export function renderItineraryPage(container, { session, cleanups }) {
         container.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("!text-white", b.dataset.view === view));
         $("#edit-btn").classList.toggle("text-orange-500", editing);
 
-        const names = group ? memberNames(group) : [];
-        const inGroup = (g) => names.filter((n) => (groupNames().includes(group?.team?.[n]) ? group.team[n] : "") === g);
-        const row = (g) => `<div class="glass-panel rounded-2xl px-3 py-2 flex flex-wrap items-center gap-2">
-            <b class="w-12 text-orange-500">${g ? `${escapeHtml(g)} 組` : "未分組"}</b>
-            ${inGroup(g).map((n) => `<button type="button" data-who="${escapeHtml(n)}" class="${chip}">${escapeHtml(n)}</button>`).join("") || `<span class="text-slate-400">還沒有人</span>`}
-        </div>`;
-        team.innerHTML = `${groupNames().map(row).join("")}${inGroup("").length ? row("") : ""}
-            <div class="flex items-center gap-2">
-                ${groupNames().length < GROUP_LETTERS.length ? `<button type="button" data-add-group class="${chip}">＋ 新增組別</button>` : ""}
-                <span class="text-slate-400">點名字換組</span>
-            </div>`;
+        team.innerHTML = groupNames().map((g) => `<button type="button" data-filter="${escapeHtml(g)}" aria-pressed="${g === filter}" aria-label="只看 ${escapeHtml(g)} 組行程" class="w-11 h-11 rounded-full text-base font-bold ${g === filter ? "bg-orange-500 text-white" : "bg-slate-200 dark:bg-zinc-800 text-orange-500"}">${escapeHtml(g)}</button>`).join("");
 
         if (view === "list") {
             list.innerHTML = used.map((day) => {
@@ -148,7 +140,7 @@ export function renderItineraryPage(container, { session, cleanups }) {
                 const leg = legTo(stops, i);
                 return leg?.late ? `<p class="text-xs text-rose-500">${escapeHtml(day.slice(5))}　${escapeHtml(leg.prev.title)} → ${escapeHtml(item.title)}（${MODES[leg.mode]}）${leg.late}</p>` : "";
             })).join("");
-            timetable.render({ days, items, share, onChange: update, onTap: (item) => openEditor([item]), onDone: draw }, warnings);
+            timetable.render({ days, items: visible(), share, onChange: update, onTap: (item) => openEditor([item]), onDone: draw }, warnings);
         }
 
         cart.classList.toggle("hidden", !(view === "list" && editing && picked.size));
@@ -219,18 +211,10 @@ export function renderItineraryPage(container, { session, cleanups }) {
     }));
 
     team.addEventListener("click", (e) => {
-        const button = e.target.closest("button");
-        if (!button || !group) return;
-        if ("addGroup" in button.dataset) {
-            group.groups = [...groupNames(), GROUP_LETTERS[groupNames().length]];
-            save(updateGroup(code, { groups: group.groups }));
-        } else {
-            const options = groupNames();
-            const name = button.dataset.who;
-            group.team = { ...group.team, [name]: options[(options.indexOf(group.team?.[name]) + 1) % options.length] };
-            save(updateGroup(code, { team: group.team }));
-        }
-        draw();
+        const button = e.target.closest("[data-filter]");
+        if (!button) return;
+        filter = filter === button.dataset.filter ? "" : button.dataset.filter; // 再點一次看全部
+        stopEditing(); // 被篩掉的行程不能留在勾選裡
     });
 
     list.addEventListener("click", (e) => {
