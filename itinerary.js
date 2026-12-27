@@ -49,7 +49,7 @@ export function renderItineraryPage(container, { session, cleanups }) {
                         <p class="text-xs text-slate-400">📍 ${escapeHtml(i.location || i.title)}</p>
                         ${conflicts[i.id] ? `<p class="text-xs text-rose-500">⚠️ 時間和其他行程重疊</p>` : ""}
                     </div>
-                    <a href="https://www.google.com/maps/search/?api=1&query=${place(i)}" target="_blank" rel="noopener" aria-label="在 Google 地圖開啟" title="在 Google 地圖開啟" class="self-center p-2 text-orange-500"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></a>
+                    <button type="button" aria-label="在上方 Google 地圖顯示" title="在上方 Google 地圖顯示" class="self-center p-2 text-orange-500"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></button>
                     <button data-id="${escapeHtml(i.id)}" class="text-xs text-rose-500">刪除</button>
                 </div>`).join("") + `</div></details>`;
         }).join("") || `<p class="text-sm text-slate-400">還沒有行程。</p>`;
