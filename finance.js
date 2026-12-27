@@ -11,7 +11,7 @@ export function renderFinancePage(container, { session, cleanups }) {
     container.innerHTML = `
         <div class="space-y-4">
             <div id="summary" class="glass-panel p-5 rounded-2xl"></div>
-            <div class="glass-panel p-5 rounded-2xl"><h3 class="font-bold mb-2">誰該付誰</h3><div id="debts" class="space-y-2 text-sm"></div></div>
+            <div class="glass-panel p-5 rounded-2xl"><h3 class="font-bold mb-2">誰該付誰</h3><div id="debts" class="flex flex-wrap gap-2 text-sm"></div></div>
             <button id="add-btn" class="${btn}">記一筆帳</button>
             <div id="list" class="space-y-3"></div>
         </div>`;
@@ -24,7 +24,7 @@ export function renderFinancePage(container, { session, cleanups }) {
         // 一個付款人一張卡片，下面灰色小字列出收款人和金額
         const debts = calculateSplitwiseDebts(expenses);
         $("#debts").innerHTML = [...new Set(debts.map((t) => t.from))].map((from) => `
-            <div class="max-w-xs rounded-2xl p-4 bg-slate-100 dark:bg-zinc-800">
+            <div class="w-44 rounded-2xl p-3 bg-slate-100 dark:bg-zinc-800">
                 <p class="font-bold">${escapeHtml(from)}</p>
                 ${debts.filter((t) => t.from === from).map((t) => `
                     <div class="flex justify-between items-baseline gap-3 mt-1">
