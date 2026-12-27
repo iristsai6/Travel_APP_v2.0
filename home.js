@@ -2,11 +2,13 @@
 import { createGroup, joinGroup, watchGroup, isOnline } from "./store.js";
 import { showToast, escapeHtml, memberNames, field, btn, showLoadError } from "./utils.js";
 import { startCountdownTimer } from "./algorithm.js";
+import { createDemoGroup } from "./demo.js";
 
 export function renderOnboardingPage(container, { refresh }) {
     const invited = new URLSearchParams(location.search).get("group") || "";
     container.innerHTML = `
         <div class="max-w-md mx-auto space-y-4 py-6 animate-fade-in">
+            <button id="demo-btn" class="${btn} w-full">看 demo（大阪六天範例）</button>
             <div class="glass-panel p-6 rounded-2xl space-y-3">
                 <h3 class="text-lg font-bold">你的暱稱</h3>
                 <input id="name-input" maxlength="20" placeholder="朋友怎麼叫你" class="${field}">
@@ -48,6 +50,10 @@ export function renderOnboardingPage(container, { refresh }) {
         const code = $("#code-input").value.trim().toUpperCase();
         if (!name || !code) return showToast("請填暱稱和邀請碼", "warning");
         submit(e.currentTarget, () => joinGroup(code, name));
+    });
+
+    $("#demo-btn").addEventListener("click", (e) => {
+        submit(e.currentTarget, () => createDemoGroup($("#name-input").value.trim() || "我"));
     });
 
     $("#create-btn").addEventListener("click", (e) => {

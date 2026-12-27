@@ -57,12 +57,15 @@ function newCode() {
     return [...crypto.getRandomValues(new Uint8Array(8))].map((n) => chars[n % chars.length]).join("");
 }
 
-export async function createGroup({ name, ...info }) {
+export async function createGroup({ name, friends = [], ...info }) {
     const code = newCode();
-    const group = { ...info, members: [uid], names: { [uid]: name } };
+    // friends 只是示範用的暱稱，不是真的登入帳號
+    const names = { [uid]: name, ...Object.fromEntries(friends.map((f, i) => [`demo${i + 1}`, f])) };
+    const group = { ...info, members: [uid], names };
     if (isOnline) await fs.setDoc(fs.doc(db, "groups", code), group);
     else writeLocal({ ...readLocal(), [code]: { group, itinerary: {}, expenses: {} } });
     setSession({ code, name });
+    return code;
 }
 
 export async function joinGroup(code, name) {
