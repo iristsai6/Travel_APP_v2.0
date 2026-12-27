@@ -121,3 +121,21 @@ export function escapeHtml(unsafeStr) {
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#039;");
 }
+
+/** 共用樣式 */
+export const field = "w-full px-4 py-2.5 bg-slate-100 dark:bg-zinc-800 border-0 rounded-xl text-sm";
+export const btn = "px-5 py-3 rounded-xl bg-orange-500 text-white text-sm font-bold disabled:opacity-50";
+
+/** 團員暱稱（同名視為同一人） */
+export const memberNames = (group) => [...new Set(Object.values(group.names))];
+
+/** 寫入失敗時提示；不等待伺服器回應，離線時畫面照常更新 */
+export function save(promise) {
+    promise.catch((err) => { console.error(err); showToast("儲存失敗", "error"); });
+}
+
+export function showLoadError(container) {
+    container.innerHTML = `<div class="text-center text-sm py-12 space-y-3">
+        <p>讀不到這個旅團的資料。</p>
+        <button class="${btn}" onclick="localStorage.removeItem('TRAVEL_APP_SESSION'); location.reload()">重新加入</button></div>`;
+}

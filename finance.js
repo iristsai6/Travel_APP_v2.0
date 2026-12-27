@@ -1,132 +1,77 @@
-/** (費用結算)：處理記帳、分帳計算邏輯*/
-/**
- * finance.js
- * 負責 `#finance` 路由。管理所有費用明細的新增/刪除、
- * 以 SVG 渲染預算圓餅圖、並透過貪婪演算法結算 Splitwise 最小化債務清單。
- */
-
-import { getAppDb } from "./firebase.js";
-import { showToast, openModal, closeModal } from "./utils.js";
+/** finance.js：記帳與分帳結算 */
+import { watchGroup, watchList, addEntry, removeEntry } from "./store.js";
+import { openModal, closeModal, showToast, escapeHtml, memberNames, field, btn, save, showLoadError } from "./utils.js";
 import { calculateSplitwiseDebts } from "./algorithm.js";
 
-/**
- * 財務分帳首頁渲染主要入口
- */
+const money = (n) => "$" + Math.round(n).toLocaleString();
 
-export async function renderFinancePage(container, currentUser) {
+export function renderFinancePage(container, { session, cleanups }) {
+    let group = null;
+    let expenses = [];
     container.innerHTML = `
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-fade-in">
-            <div class="lg:col-span-1 space-y-6">
-                <div class="glass-panel p-6 rounded-2xl text-center space-y-4">
-                    <h3 class="font-bold text-lg">預算分析統計</h3>
-                    
-                    <div class="relative w-40 h-40 mx-auto flex items-center justify-center">
-                        <svg viewBox="0 0 36 36" class="w-full h-full transform -rotate-90">
-                            <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#e2e8f0" stroke-width="4"></circle>
-                            <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#f97316" stroke-width="4" stroke-dasharray="40 100" stroke-dashoffset="0"></circle>
-                            <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#3b82f6" stroke-width="4" stroke-dasharray="30 100" stroke-dashoffset="-40"></circle>
-                            <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#10b981" stroke-width="4" stroke-dasharray="30 100" stroke-dashoffset="-70"></circle>
-                        </svg>
-                        <div class="absolute text-center">
-                            <span class="text-xs text-slate-400 block">總支出</span>
-                            <span class="text-xl font-black tracking-tight">$24,500</span>
-                        </div>
-                    </div>
+        <div class="space-y-4">
+            <div id="summary" class="glass-panel p-5 rounded-2xl"></div>
+            <div class="glass-panel p-5 rounded-2xl"><h3 class="font-bold mb-2">誰該付誰</h3><div id="debts" class="space-y-2 text-sm"></div></div>
+            <button id="add-btn" class="${btn}">記一筆帳</button>
+            <div id="list" class="space-y-3"></div>
+        </div>`;
+    const $ = (id) => container.querySelector(id);
 
-                    <div class="grid grid-cols-2 gap-2 text-left text-xs pt-2">
-                        <div class="flex items-center gap-1.5"><span class="w-3 h-3 bg-orange-500 rounded-full inline-block"></span> 餐飲 (40%)</div>
-                        <div class="flex items-center gap-1.5"><span class="w-3 h-3 bg-blue-500 rounded-full inline-block"></span> 住宿 (30%)</div>
-                        <div class="flex items-center gap-1.5"><span class="w-3 h-3 bg-emerald-500 rounded-full inline-block"></span> 交通 (30%)</div>
-                    </div>
+    function draw() {
+        const total = expenses.reduce((sum, e) => sum + e.amount, 0);
+        $("#summary").innerHTML = `<p class="text-sm text-slate-400">總支出</p><p class="text-2xl font-black">${money(total)}</p>` +
+            (group?.budget ? `<p class="text-xs ${total > group.budget ? "text-rose-500" : "text-slate-400"}">預算 ${money(group.budget)}，剩 ${money(group.budget - total)}</p>` : "");
+        $("#debts").innerHTML = calculateSplitwiseDebts(expenses).map((t) =>
+            `<p><strong>${escapeHtml(t.from)}</strong> 付給 <strong>${escapeHtml(t.to)}</strong> <span class="text-orange-500 font-bold">${money(t.amount)}</span></p>`
+        ).join("") || `<p class="text-slate-400">目前不用轉帳。</p>`;
+        $("#list").innerHTML = expenses.map((e) => `
+            <div class="glass-panel p-4 rounded-xl flex justify-between gap-3">
+                <div class="min-w-0">
+                    <h4 class="font-bold text-sm">${escapeHtml(e.title)}</h4>
+                    <p class="text-xs text-slate-400">${escapeHtml(e.paidBy)} 付款 ‧ 分給 ${e.splitWith.map(escapeHtml).join("、")}</p>
                 </div>
+                <div class="text-right shrink-0"><p class="font-bold">${money(e.amount)}</p><button data-id="${escapeHtml(e.id)}" class="text-xs text-rose-500">刪除</button></div>
+            </div>`).join("");
+    }
 
-                <div class="glass-panel p-6 rounded-2xl space-y-4">
-                    <h3 class="font-bold text-lg">Splitwise 最佳轉帳對帳單</h3>
-                    <div id="splitwise-debts-list" class="space-y-2">
-                        </div>
-                </div>
-            </div>
+    const fail = () => showLoadError(container);
+    cleanups.push(watchGroup(session.code, (g) => { group = g; draw(); }, fail));
+    cleanups.push(watchList(session.code, "expenses", (list) => {
+        expenses = list.sort((a, b) => b.createdAt - a.createdAt);
+        draw();
+    }, fail));
 
-            <div class="lg:col-span-2 space-y-4">
-                <div class="flex justify-between items-center">
-                    <h3 class="font-bold text-xl">費用明細流水帳</h3>
-                    <button id="add-expense-btn" class="px-4 py-2.5 bg-slate-900 text-white dark:bg-white dark:text-zinc-950 text-sm font-bold rounded-xl hover:opacity-90">記一筆帳</button>
-                </div>
-
-                <div id="expenses-timeline" class="space-y-3">
-                    </div>
-            </div>
-        </div>
-    `;
-
-    document.getElementById("add-expense-btn").addEventListener("click", () => openAddExpenseModal(currentUser.currentGroupId));
-    
-    // 渲染最佳化分帳列表與流水帳列表
-    refreshFinanceData(currentUser.currentGroupId);
+    $("#add-btn").addEventListener("click", () => group && openAddModal(session, memberNames(group)));
+    $("#list").addEventListener("click", (e) => {
+        const id = e.target.dataset.id;
+        if (id && confirm("刪除這筆帳？")) save(removeEntry(session.code, "expenses", id));
+    });
 }
 
-/**
- * 刷新財務計算結果與對帳單
- */
-
-export function refreshFinanceData(groupId) {
-    const debtContainer = document.getElementById("splitwise-debts-list");
-    const timelineContainer = document.getElementById("expenses-timeline");
-    if (!debtContainer || !timelineContainer) return;
-
-    // 模擬當前成員支出總量結構
-    const mockExpenses = [
-        { title: "前夜祭燒肉", amount: 6000, paidBy: "小明", splitWith: ["小明", "小華", "小美"] },
-        { title: "高級商務旅館包棟", amount: 15000, paidBy: "小華", splitWith: ["小明", "小華", "小美"] }
-    ];
-
-    // 呼叫貪婪分帳演算法
-    const optimizedTransfers = calculateSplitwiseDebts(mockExpenses);
-
-    // 渲染分帳優化結果
-    debtContainer.innerHTML = optimizedTransfers.map(t => `
-        <div class="p-3 bg-slate-50 dark:bg-zinc-800/40 rounded-xl text-sm flex justify-between items-center">
-            <span><strong>${t.from}</strong> 應轉帳給 <strong>${t.to}</strong></span>
-            <span class="text-orange-500 font-bold">$${t.amount.toFixed(0)}</span>
-        </div>
-    `).join('') || `<p class="text-xs text-slate-400 text-center py-2">所有帳目已平，真棒！</p>`;
-
-    // 渲染流水帳明細
-    timelineContainer.innerHTML = mockExpenses.map(exp => `
-        <div class="glass-panel p-4 rounded-xl flex justify-between items-center">
-            <div class="space-y-1">
-                <h4 class="font-bold text-sm">${exp.title}</h4>
-                <p class="text-xs text-slate-400">付款人：${exp.paidBy} ‧ 平分人數：${exp.splitWith.length}人</p>
-            </div>
-            <div class="text-right">
-                <span class="text-base font-extrabold tracking-tight">$${exp.amount}</span>
-            </div>
-        </div>
-    `).join('');
-}
-
-/**
- * 開啟新增費用視窗
- */
-function openAddExpenseModal(groupId) {
+function openAddModal(session, names) {
     openModal(`
-        <h3 class="text-xl font-bold mb-4">記一筆旅團帳目</h3>
+        <h3 class="text-xl font-bold mb-4">記一筆帳</h3>
         <div class="space-y-3">
-            <input type="text" id="modal-exp-title" placeholder="品項名稱，例：新幹線車票" class="w-full px-4 py-2.5 bg-slate-100 dark:bg-zinc-800 border-0 rounded-xl text-sm">
-            <input type="number" id="modal-exp-amount" placeholder="金額 (TWD)" class="w-full px-4 py-2.5 bg-slate-100 dark:bg-zinc-800 border-0 rounded-xl text-sm">
-            <select id="modal-exp-payer" class="w-full px-4 py-2.5 bg-slate-100 dark:bg-zinc-800 border-0 rounded-xl text-sm">
-                <option value="me">由我付清</option>
-            </select>
-            <div class="flex gap-2 pt-2">
-                <button id="modal-exp-cancel" class="flex-1 py-2.5 bg-slate-100 dark:bg-zinc-800 rounded-xl font-semibold text-sm">取消</button>
-                <button id="modal-exp-submit" class="flex-1 py-2.5 bg-emerald-500 text-white rounded-xl font-semibold text-sm">確認記帳</button>
+            <input id="m-title" maxlength="60" placeholder="品項" class="${field}">
+            <input id="m-amount" type="number" min="1" placeholder="金額" class="${field}">
+            <label class="block text-sm">誰付的
+                <select id="m-payer" class="${field}">${names.map((n) =>
+                    `<option ${n === session.name ? "selected" : ""}>${escapeHtml(n)}</option>`).join("")}</select>
+            </label>
+            <div class="text-sm space-y-1"><p>分給誰</p>${names.map((n, i) =>
+                `<label class="inline-flex items-center gap-1 mr-3"><input type="checkbox" class="m-split" value="${i}" checked>${escapeHtml(n)}</label>`).join("")}</div>
+            <div class="flex gap-2">
+                <button id="m-cancel" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-zinc-800">取消</button>
+                <button id="m-submit" class="${btn} flex-1">儲存</button>
             </div>
-        </div>
-    `);
-
-    document.getElementById("modal-exp-cancel").addEventListener("click", closeModal);
-    document.getElementById("modal-exp-submit").addEventListener("click", () => {
-        showToast("費用登錄成功！", "success");
+        </div>`);
+    document.getElementById("m-cancel").addEventListener("click", closeModal);
+    document.getElementById("m-submit").addEventListener("click", () => {
+        const title = document.getElementById("m-title").value.trim();
+        const amount = Number(document.getElementById("m-amount").value);
+        const splitWith = [...document.querySelectorAll(".m-split:checked")].map((c) => names[c.value]);
+        if (!title || !(amount > 0) || !splitWith.length) return showToast("請填品項、金額和分攤的人", "warning");
+        save(addEntry(session.code, "expenses", { title, amount, paidBy: document.getElementById("m-payer").value, splitWith, createdAt: Date.now() }));
         closeModal();
     });
 }

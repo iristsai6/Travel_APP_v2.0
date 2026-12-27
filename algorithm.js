@@ -9,8 +9,9 @@
  * @param {HTMLElement} displayContainer - 要渲染注入的時間容器
  */
 export function startCountdownTimer(targetDateStr, displayContainer) {
+    let timeinterval;
     function updateClock() {
-        const total = Date.parse(targetDateStr) - Date.parse(new Date().toString());
+        const total = Date.parse(`${targetDateStr}T00:00:00`) - Date.now();
         if (total <= 0) {
             displayContainer.innerHTML = `<div class="col-span-4 text-center font-bold text-orange-400 py-2">🎉 旅程今天正式出發囉！</div>`;
             clearInterval(timeinterval);
@@ -31,7 +32,7 @@ export function startCountdownTimer(targetDateStr, displayContainer) {
     }
 
     updateClock();
-    const timeinterval = setInterval(updateClock, 1000);
+    timeinterval = setInterval(updateClock, 1000);
     return timeinterval;
 }
 
