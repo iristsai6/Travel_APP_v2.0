@@ -112,3 +112,15 @@
 }
 
 .nav-active { color: #f97316; font-weight: 700; }
+
+/* 行程頁：地圖編號、課表 */
+.map-num { background: #ea580c; border: 2px solid #fff; border-radius: 999px; color: #fff; font: 700 13px/20px sans-serif; text-align: center; }
+.tt-grid { position: relative; }
+.tt-hour { position: absolute; left: 0; right: 0; border-top: 1px solid rgba(148, 163, 184, 0.2); font: 10px monospace; color: #94a3b8; }
+.tt-hour span { position: absolute; top: -7px; }
+.tt-bar { position: absolute; box-sizing: border-box; overflow: hidden; border-top: 3px solid #f97316; border-radius: 7px; padding: 2px 3px; font-size: 11px; line-height: 1.25; background: #e2e8f0; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; word-break: break-all; }
+.dark .tt-bar { background: #27272a; }
+.tt-bar.clash { border-color: #f43f5e; }
+.tt-bar.drag { z-index: 5; outline: 2px solid #f97316; }
+.tt-grip { position: absolute; left: 0; right: 0; bottom: 0; height: 12px; cursor: ns-resize; }
+.tt-grip::after { content: ""; position: absolute; left: 30%; width: 40%; bottom: 3px; border-top: 3px solid #94a3b8; }

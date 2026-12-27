@@ -108,3 +108,17 @@ export async function removeEntry(code, kind, id) {
     delete data[code][kind][id];
     writeLocal(data);
 }
+
+export async function updateEntry(code, kind, id, patch) {
+    if (isOnline) return fs.updateDoc(fs.doc(db, "groups", code, kind, id), patch);
+    const data = readLocal();
+    Object.assign(data[code][kind][id], patch);
+    writeLocal(data);
+}
+
+export async function updateGroup(code, patch) {
+    if (isOnline) return fs.updateDoc(fs.doc(db, "groups", code), patch);
+    const data = readLocal();
+    Object.assign(data[code].group, patch);
+    writeLocal(data);
+}
