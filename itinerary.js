@@ -45,7 +45,7 @@ export function renderItineraryPage(container, { session, cleanups }) {
     container.innerHTML = `
         <div class="space-y-3">
             <div id="map-box" class="hidden sticky top-16 z-30 py-2 bg-slate-50 dark:bg-zinc-950"></div>
-            <div id="team" class="flex flex-wrap items-center gap-2 text-xs"></div>
+            <div id="team" class="space-y-2 text-xs"></div>
             <div class="flex items-center gap-2">
                 <button type="button" id="edit-btn" aria-label="編輯行程" title="編輯行程" class="${chip}">${PEN}</button>
                 <button type="button" id="add-btn" class="${chip}">＋ 新增行程</button>
@@ -124,9 +124,16 @@ export function renderItineraryPage(container, { session, cleanups }) {
         $("#edit-btn").classList.toggle("text-orange-500", editing);
 
         const names = group ? memberNames(group) : [];
-        team.innerHTML = `<span class="text-slate-400">分組</span>${names.map((n) => `<button type="button" data-who="${escapeHtml(n)}" class="${chip}">${escapeHtml(n)} <b class="text-orange-500">${escapeHtml(group.team?.[n] || "—")}</b></button>`).join("")}
-            ${groupNames().length < GROUP_LETTERS.length ? `<button type="button" data-add-group class="${chip}">＋ 新增組別</button>` : ""}
-            <span class="w-full text-slate-400">目前有 ${escapeHtml(groupNames().join("、"))} 組，點名字換組</span>`;
+        const inGroup = (g) => names.filter((n) => (groupNames().includes(group?.team?.[n]) ? group.team[n] : "") === g);
+        const row = (g) => `<div class="glass-panel rounded-2xl px-3 py-2 flex flex-wrap items-center gap-2">
+            <b class="w-12 text-orange-500">${g ? `${escapeHtml(g)} 組` : "未分組"}</b>
+            ${inGroup(g).map((n) => `<button type="button" data-who="${escapeHtml(n)}" class="${chip}">${escapeHtml(n)}</button>`).join("") || `<span class="text-slate-400">還沒有人</span>`}
+        </div>`;
+        team.innerHTML = `${groupNames().map(row).join("")}${inGroup("").length ? row("") : ""}
+            <div class="flex items-center gap-2">
+                ${groupNames().length < GROUP_LETTERS.length ? `<button type="button" data-add-group class="${chip}">＋ 新增組別</button>` : ""}
+                <span class="text-slate-400">點名字換組</span>
+            </div>`;
 
         if (view === "list") {
             list.innerHTML = used.map((day) => {
