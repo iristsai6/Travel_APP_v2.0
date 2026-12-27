@@ -6,15 +6,14 @@ import { initStore, getSession, isOnline } from "./store.js";
 import { renderHomePage, renderOnboardingPage } from "./home.js";
 import { renderItineraryPage } from "./itinerary.js";
 import { renderFinancePage } from "./finance.js";
-import { renderMapPage } from "./map.js";
 import { renderAboutPage } from "./about.js";
 import { showToast, closeModal } from "./utils.js";
 
 const routes = {
     "#home": ["旅團大廳", renderHomePage],
-    "#itinerary": ["行程規劃", renderItineraryPage],
+    "#itinerary": ["行程與地圖", renderItineraryPage],
     "#finance": ["財務分帳", renderFinancePage],
-    "#map": ["地圖導航", renderMapPage],
+    "#map": ["行程與地圖", renderItineraryPage], // 舊的地圖連結
     "#about": ["我的", renderAboutPage]
 };
 

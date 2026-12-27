@@ -1,16 +1,34 @@
-/** itinerary.js：依日期和時間排序的行程，標記時間衝突 */
+/** itinerary.js：依日期和時間排序的行程，上方固定一張小地圖，標記時間衝突 */
 import { watchList, addEntry, removeEntry } from "./store.js";
 import { openModal, closeModal, showToast, escapeHtml, field, btn, save, showLoadError } from "./utils.js";
 import { checkItineraryConflicts } from "./algorithm.js";
 
+const place = (i) => encodeURIComponent(i.location || i.title);
+
+function routeLink(stops) {
+    const via = stops.slice(1, -1).map(place).join("%7C");
+    return `https://www.google.com/maps/dir/?api=1&origin=${place(stops[0])}&destination=${place(stops[stops.length - 1])}${via ? `&waypoints=${via}` : ""}`;
+}
+
 export function renderItineraryPage(container, { session, cleanups }) {
     container.innerHTML = `
         <div class="space-y-4">
+            <div id="map-box" class="hidden sticky top-16 z-30 py-2 bg-slate-50 dark:bg-zinc-950">
+                <iframe id="map-frame" title="地圖" class="block w-full h-44 rounded-2xl border-0"></iframe>
+            </div>
             <button id="add-btn" class="${btn}">新增行程</button>
             <div id="list" class="space-y-4"></div>
         </div>`;
     container.querySelector("#add-btn").addEventListener("click", () => openAddModal(session.code));
     const list = container.querySelector("#list");
+    const box = container.querySelector("#map-box");
+    const frame = container.querySelector("#map-frame");
+    let selected = ""; // 目前地圖顯示的地點（已編碼）
+    const show = (query) => {
+        box.classList.toggle("hidden", !query);
+        if (query && query !== selected) frame.src = `https://www.google.com/maps?q=${query}&hl=zh-TW&output=embed`;
+        selected = query;
+    };
 
     cleanups.push(watchList(session.code, "itinerary", (items) => {
         items.sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
@@ -18,8 +36,11 @@ export function renderItineraryPage(container, { session, cleanups }) {
         list.innerHTML = days.map((day) => {
             const today = items.filter((i) => i.date === day);
             const conflicts = checkItineraryConflicts(today);
-            return `<h3 class="font-bold pt-2">${escapeHtml(day)}</h3>` + today.map((i) => `
-                <div class="glass-panel p-4 rounded-2xl flex gap-3 border-l-4 ${conflicts[i.id] ? "border-l-rose-500" : "border-l-orange-500"}">
+            return `<div class="flex justify-between items-center pt-2">
+                <h3 class="font-bold">${escapeHtml(day)}</h3>
+                ${today.length > 1 ? `<a class="text-sm font-bold text-orange-500" target="_blank" rel="noopener" href="${routeLink(today)}">當日路線 →</a>` : ""}
+            </div>` + today.map((i) => `
+                <div data-q="${place(i)}" class="glass-panel cursor-pointer p-4 rounded-2xl flex gap-3 border-l-4 ${conflicts[i.id] ? "border-l-rose-500" : "border-l-orange-500"}">
                     <div class="text-sm font-mono text-slate-400">${escapeHtml(i.startTime)}<br>${escapeHtml(i.endTime)}</div>
                     <div class="flex-1 min-w-0">
                         <h4 class="font-bold">${escapeHtml(i.title)}</h4>
@@ -29,11 +50,18 @@ export function renderItineraryPage(container, { session, cleanups }) {
                     <button data-id="${escapeHtml(i.id)}" class="text-xs text-rose-500">刪除</button>
                 </div>`).join("");
         }).join("") || `<p class="text-sm text-slate-400">還沒有行程。</p>`;
+        const all = items.map(place);
+        show(all.includes(selected) ? selected : all[0] || "");
     }, () => showLoadError(container)));
 
     list.addEventListener("click", (e) => {
         const id = e.target.dataset.id;
-        if (id && confirm("刪除這個行程？")) save(removeEntry(session.code, "itinerary", id));
+        if (id) {
+            if (confirm("刪除這個行程？")) save(removeEntry(session.code, "itinerary", id));
+            return;
+        }
+        const card = e.target.closest("[data-q]");
+        if (card) show(card.dataset.q);
     });
 }
 
