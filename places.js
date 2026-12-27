@@ -8,10 +8,18 @@ const pending = new Set();
 
 export const placeName = (item) => item.location || item.title;
 
+// 示範行程用到的大阪地點（約略座標），查詢服務連不上時地圖仍能標出來
+const KNOWN = {
+    "關西國際機場": [34.434, 135.244], "心齋橋": [34.675, 135.501], "道頓堀": [34.6687, 135.5013],
+    "大阪城": [34.6873, 135.5262], "梅田藍天大廈": [34.7053, 135.4903], "日本環球影城": [34.6654, 135.4323],
+    "東大寺": [34.689, 135.8398], "奈良公園": [34.685, 135.843], "黑門市場": [34.6655, 135.5065],
+    "大阪海遊館": [34.6545, 135.429], "新世界": [34.6525, 135.506], "難波": [34.6666, 135.501]
+};
+
 /** 已知座標回傳 [lat, lng]；查不到回傳 null；還沒查回傳 undefined */
 export function coordOf(item) {
     if (item.coord && item.coord.q === placeName(item)) return [item.coord.lat, item.coord.lng];
-    return cache[placeName(item)];
+    return KNOWN[placeName(item)] || cache[placeName(item)];
 }
 
 /** 在背景查詢缺少的座標，每查到一個就呼叫 onFound */
